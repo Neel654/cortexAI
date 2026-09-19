@@ -1,6 +1,7 @@
 import { getModel } from "../config/llmModels.js"
 
 export const codingAgent=async (state) => {
+    try {
     const intentLlm=await getModel("intent")
     const llm=await getModel("coding")
     const intentRes=await intentLlm.invoke(`
@@ -147,5 +148,11 @@ return {
     aiResponse:data,
     artifacts:[]
 }
+    } catch (error) {
+        return {
+            ...state,
+            aiResponse:"❌ Failed to generate code."
+        }
+    }
 
 }
