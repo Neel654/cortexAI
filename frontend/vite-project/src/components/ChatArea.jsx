@@ -4,24 +4,21 @@ import ChatInput from "./ChatInput"
 import { useSelector, useDispatch } from 'react-redux'
 import { useEffect } from 'react'
 import getMessages from "../features/getMessages"
-import { setMessages,setArtifacts } from "../redux/messageSlice"
+import { setMessages, openConversation } from "../redux/messageSlice"
 
 function ChatArea() {
     const {selectedConversation} =useSelector(state=>state.conversation)
     const dispatch=useDispatch()
     useEffect(()=>{
-        if(selectedConversation){
-            if(selectedConversation.title=="New Chat")
-                return;
-            const getMesg=async()=>{
-                const data=await getMessages(selectedConversation?._id)
-                dispatch(setMessages(data))
-                const latestArtifactMessage=[...data].reverse().find(msg=>msg.artifacts && msg.artifacts.length>0)
-                dispatch(setArtifacts(latestArtifactMessage?.artifacts||[]))
-            }
-            getMesg()
+        const conversationId=selectedConversation?._id || null
+        dispatch(openConversation(conversationId))
+        if(!conversationId) return
+        const load=async()=>{
+            const messages=await getMessages(conversationId)
+            dispatch(setMessages({conversationId,messages}))
         }
-    },[selectedConversation?._id])
+        load()
+    },[selectedConversation?._id,dispatch])
   return (
     <div className='flex-1 flex flex-col min-w-0'>
         <Nav/>

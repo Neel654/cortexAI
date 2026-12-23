@@ -1,19 +1,5 @@
-import express from "express"
-import dotenv from "dotenv"
-import connectDb from "./config/db.js"
-import router from "./routes/agent.route.js"
+import "dotenv/config" // must stay first: later imports read process.env when they load
+import app from "./app.js"
 
-dotenv.config()
-
-const app = express()
-const port = process.env.PORT || 3000
-
-app.use(express.json())
-app.use("/",router)
-app.get("/",(req,res)=>{
-    res.json({message:"hello from agent"})
-})
-app.listen(port, () => {
-    console.log(`agent started at ${port}`)
-    connectDb()
-})
+const port = process.env.PORT || 3003
+app.listen(port, () => console.log(`agent started at ${port}`))

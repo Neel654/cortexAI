@@ -1,35 +1,19 @@
-import "dotenv/config"
 import { ChatGroq } from "@langchain/groq"
-import { ChatGoogle } from "@langchain/google";
-import { ChatOpenRouter } from "@langchain/openrouter";
+import { ChatOpenRouter } from "@langchain/openrouter"
 
-const groq = new ChatGroq({
-    apiKey: process.env.GROQ_API_KEY,
-    model: "openai/gpt-oss-120b",
-})
+const factories = {
+    groq: () => new ChatGroq({ apiKey: process.env.GROQ_API_KEY, model: "openai/gpt-oss-120b" }),
+    openrouter: () => new ChatOpenRouter({ model: "deepseek/deepseek-chat", temperature: 0, maxTokens: 8000 })
+}
+const cache = {}
+let override = null
 
-const gemini = new ChatGoogle({
-    apiKey: process.env.GOOGLE_API_KEY,
-    model: "gemini-3.7-flash",
-  })
+// Tests replace the models; production code never calls this.
+export const setModelForTests = (fn) => { override = fn }
 
-const openrouter =new ChatOpenRouter({
-    model:"deepseek/deepseek-chat",
-    temperature:0,
-    maxTokens:8000
-})
-
-export const getModel=async (agent)=>{
-    switch (agent) {
-        case "chat":
-            return groq;
-        case "search":
-            return groq;
-        case "coding":
-            return openrouter;
-        
-        default:
-            return groq;
-    }
-
+// Built on first use, so a missing key fails one request instead of the whole service.
+export const getModel = (purpose) => {
+    if (override) return override(purpose)
+    const provider = purpose === "coding" ? "openrouter" : "groq"
+    return cache[provider] ??= factories[provider]()
 }

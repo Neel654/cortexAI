@@ -5,9 +5,9 @@
   "license": "ISC",
   "author": "",
   "type": "module",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test --test-force-exit tests/*.test.js",
+    "install:all": "npm ci && npm ci --prefix gateway && npm ci --prefix services/auth && npm ci --prefix services/chat && npm ci --prefix services/agent"
   },
   "dependencies": {
     "ioredis": "^6.0.0"

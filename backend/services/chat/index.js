@@ -1,20 +1,13 @@
-import express from "express"
-import dotenv from "dotenv"
+import "dotenv/config" // must stay first: later imports read process.env when they load
+import app from "./app.js"
 import connectDb from "./config/db.js"
-import router from "./routes/chat.routes.js"
 
+const port = process.env.PORT || 3002
 
-dotenv.config()
-
-const app = express()
-const port = process.env.PORT || 3000
-
-app.use(express.json())
-app.use("/",router)
-app.get("/",(req,res)=>{
-    res.json({message:"hello from chat"})
-})
-app.listen(port, () => {
-    console.log(`chat started at ${port}`)
-    connectDb()
-})
+try {
+    await connectDb()
+} catch (error) {
+    console.error("db error", error.message)
+    process.exit(1)
+}
+app.listen(port, () => console.log(`chat started at ${port}`))

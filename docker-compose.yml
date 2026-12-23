@@ -1,0 +1,89 @@
+x-backend: &backend
+  restart: unless-stopped
+
+services:
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  auth:
+    <<: *backend
+    build: { context: ./backend, args: { SERVICE: services/auth } }
+    environment:
+      PORT: 3001
+      MONGODB_URI: mongodb://mongo:27017/cortexai
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./backend/services/auth/serviceAccountKey.json:/app/services/auth/serviceAccountKey.json:ro
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  chat:
+    <<: *backend
+    build: { context: ./backend, args: { SERVICE: services/chat } }
+    environment:
+      PORT: 3002
+      MONGODB_URI: mongodb://mongo:27017/cortexai
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?set INTERNAL_SECRET in .env}
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  agent:
+    <<: *backend
+    build: { context: ./backend, args: { SERVICE: services/agent } }
+    environment:
+      PORT: 3003
+      CHAT_SERVICE: http://chat:3002
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?set INTERNAL_SECRET in .env}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_KEY: ${AWS_SECRET_KEY:-}
+    depends_on: [chat]
+
+  gateway:
+    <<: *backend
+    build: { context: ./backend, args: { SERVICE: gateway } }
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      PORT: 3000
+      FRONTEND_URL: http://localhost:5173
+      AUTH_SERVICE: http://auth:3001
+      CHAT_SERVICE: http://chat:3002
+      AGENT_SERVICE: http://agent:3003
+      REDIS_URL: redis://redis:6379
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?set INTERNAL_SECRET in .env}
+    depends_on:
+      redis: { condition: service_healthy }
+      auth: { condition: service_started }
+      chat: { condition: service_started }
+      agent: { condition: service_started }
+
+  frontend:
+    build:
+      context: ./frontend/vite-project
+      args:
+        VITE_SERVER_URL: http://localhost:3000
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:?set VITE_FIREBASE_API_KEY in .env}
+    ports: ["127.0.0.1:5173:80"]
+    depends_on: [gateway]
+
+volumes:
+  mongo-data:

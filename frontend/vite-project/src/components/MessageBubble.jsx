@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
-function MessageBubble({ role, content, images }) {
+function MessageBubble({ role, content, images, status }) {
     const isUser = role === "user"
     const [lightBox, setLightBox] = useState(null)
     const [copied, setCopied] = useState(false)
@@ -43,6 +43,7 @@ function MessageBubble({ role, content, images }) {
                         ))}
                     </div>
                 )}
+                {status && <p className='text-sm text-slate-500 animate-pulse'>{status}</p>}
                 <Markdown
                     remarkPlugins={[remarkGfm]}
                     components={{

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { PanelLeftIcon, PanelRight, PenBoxIcon, Plus, MessageSquare, Coins, LogOut, User } from "lucide-react"
+import { PanelLeftIcon, PanelRight, PenBoxIcon, Plus, MessageSquare, LogOut, User } from "lucide-react"
 import { getConversations } from '../features/getConversations'
 import { setConversations, addConversations, setSelectedConversation } from '../redux/conversationSlice'
 import { useDispatch, useSelector } from 'react-redux'
@@ -92,9 +92,6 @@ function SideBar() {
             <span className='text-[16px] font-semibold text-slate-100 tracking-tight flex-1'>
                 CortexAI
             </span>
-            <span className= 'text-[10px] font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full tracking-wide'>
-                free
-            </span>
             <button className='flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors duration-150 bg-transparent border-none cursor-pointer' onClick={()=> dispatch(setSelectedConversation(null))}>
                 <PenBoxIcon size={14}/>
             </button>
@@ -150,12 +147,8 @@ function SideBar() {
                             </div>
                             <div className='flex-1 min-w-0'>
                                 <p className='text-[13.5px] font-semibold text-slate-100 truncate'>{userData?.name || "user"}</p>
-                                <p className='text-[11px] text-slate-600 mt-px'>{"Free Plan"}</p>
                             </div>
                             <div className='flex gap-1'>
-                                <button className='flex items-center justify-center w-7 h-7 rounded-[7px] border-none bg-transparent text-yellow-600 cursor-pointer hover:bg-white/[0.08] hover:text-slate-400 transition-all duration-150'>
-                                    <Coins size={16}/>
-                                </button>
                                 <button className='flex items-center justify-center w-7 h-7 rounded-[7px] border-none bg-transparent text-slate-600 cursor-pointer hover:bg-white/[0.08] hover:text-slate-400 transition-all duration-150'
                                 onClick={()=>{
                                     logOut();

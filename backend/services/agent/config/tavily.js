@@ -1,8 +1,9 @@
-import { TavilySearch } from "@langchain/tavily";
+import { TavilySearch } from "@langchain/tavily"
 
-
-export const searchtool = new TavilySearch({
+let tool
+export const setSearchForTests = (fake) => { tool = fake }
+export const searchtool = () => tool ??= new TavilySearch({
     maxResults:5,
     topic: "general",
     includeImages:true
-});
+})

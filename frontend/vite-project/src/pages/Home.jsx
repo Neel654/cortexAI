@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { auth, googleProvider } from '../utils/firebase'
 import api from '../utils/axious'
 import { FcGoogle } from "react-icons/fc";
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { setUserdata } from '../redux/userSlice';
 import getCurrentUser from '../features/getCurrentUser';
 import SideBar from '../components/SideBar';
@@ -12,9 +12,7 @@ import ChatArea from '../components/ChatArea';
 import Artifact from '../components/Artifact';
 
 function Home() {
-    const {userData}=useSelector(state=>state.user)
     const dispatch=useDispatch()
-    console.log(userData)
     const [user, setUser] = useState(null)
     const [loading, setLoading] = useState(true)
 
@@ -43,9 +41,7 @@ function Home() {
         try {
           const data= await signInWithPopup(auth, googleProvider)
           const token=await data.user.getIdToken()
-          console.log(token)
           await handleLogin(token)
-          console.log(data)
         } catch (error) {
           if(error.code !== 'auth/popup-closed-by-user'){
             console.log(error)

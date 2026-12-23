@@ -1,79 +1,34 @@
 import { getModel } from "../config/llmModels.js"
+import { complete } from "../utils/llm.js"
+import { transcript } from "../utils/history.js"
 
-export const router = async (state) => {
+export const AGENTS = ["chat", "search", "coding", "vision"]
 
-    if (state.agent && state.agent !== "auto") {
-        return {
-            ...state,
-            agent: state.agent
-        }
-    }
-    const llm = await getModel("router")
-    const prompt = `You are an agent router.
+// Anything unrecognised (including removed agents) falls back to chat.
+export const normaliseAgent = (value) => {
+    const name = String(value || "").toLowerCase().replace(/[^a-z]/g, "")
+    if (name === "image") return "vision"
+    return AGENTS.includes(name) ? name : "chat"
+}
 
-Available agents:
+export const router = async (state, config) => {
+    if (state.agent && state.agent !== "auto") return { agent: normaliseAgent(state.agent) }
 
--chat
--search
--coding
--pdf
--ppt
--vision
+    const answer = await complete(getModel("router"), `You are an agent router.
 
-Rules:
+chat: general conversation, explanations, learning, questions.
+search: current events, latest information, news, internet lookup.
+coding: generate, change or debug code, build projects, architecture, API design.
+vision: generate or create an image.
 
-chat:
-General conversation,
-explanantions,
-learning,
-questions.
+Use the recent conversation to interpret follow-ups.${state.project ? "\nA code project already exists; requests to change it are coding." : ""}
+Return ONLY one word: chat, search, coding or vision.
 
-search:
-Currrent events,
-latest information,
-news,
-recent developments,
-internet lookup.
+Recent conversation:
+${transcript(state.history)}
 
-coding:
-Generate code,
-debug code,
-build projects,
-architecture,
-API design.
+User query:
+${state.prompt}`, config)
 
-pdf:
-Questions about generate PDFs
-or document context.
-
-ppt:
-Questions about generate ppts
-or ppt context.
-
-vision:
-Generate image,
-create image.
-
-Return ONLY one word:
-
-chat
-search
-coding
-pdf
-ppt
-vision
-
-User Query:
-${state.prompt}
-`
-
-    const response = await llm.invoke(prompt)
-
-    return {
-        ...state,
-        agent: response.content
-            .trim()
-            .toLowerCase()
-    }
-
+    return { agent: normaliseAgent(answer) }
 }
