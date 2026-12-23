@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Presentation, Send, Zap } from "lucide-react"
+import { Code2, Globe, ImageIcon, MessageSquare, Send, Zap } from "lucide-react"
 import { useSelector, useDispatch } from 'react-redux'
 import sendMessage from '../features/sendMessage'
-import { addMessage,setArtifacts } from '../redux/messageSlice'
+import { addMessage, updateMessage, openConversation, setBusy } from '../redux/messageSlice'
 import { createConversation } from '../features/createConversation'
 import { updateConversation } from '../features/updateConversation'
 import { setSelectedConversation, addConversations, setConvTitle } from '../redux/conversationSlice'
@@ -12,31 +12,54 @@ function ChatInput() {
     const [selectedAgent,setSelectedAgent]=useState("Auto")
     const {selectedConversation}=useSelector(state=>state.conversation)
     const dispatch=useDispatch()
+    const busy=useSelector(state=>state.message.busy)
     const handleSendMessage=async()=>{
-        let conversation=selectedConversation
-        if(!conversation){
-            const conv=await createConversation()
-            dispatch(setSelectedConversation(conv))
-            dispatch(addConversations(conv))
-            conversation=conv
+        const prompt=value.trim()
+        if(!prompt || busy) return
+        dispatch(setBusy(true))
+        try{
+            let conversation=selectedConversation
+            if(!conversation){
+                const conv=await createConversation()
+                if(!conv?._id) return
+                dispatch(setSelectedConversation(conv))
+                dispatch(addConversations(conv))
+                conversation=conv
+            }
+            const conversationId=conversation._id
+            dispatch(openConversation(conversationId))
+
+            if(conversation.title=="New Chat"){
+                const title=prompt.slice(0,40)
+                await updateConversation({id:conversationId,title})
+                dispatch(setConvTitle({conversationId,title}))
+            }
+
+            const localId=crypto.randomUUID()
+            const update=(payload)=>dispatch(updateMessage({conversationId,localId,...payload}))
+            dispatch(addMessage({conversationId,message:{localId:`${localId}-user`,role:"user",content:prompt}}))
+            dispatch(addMessage({conversationId,message:{localId,role:"assistant",content:"",status:"Thinking…",streaming:true}}))
+            setValue("")
+
+            let text=""
+            try{
+                await sendMessage({prompt,conversationId,agent:selectedAgent.toLowerCase()},(event,data)=>{
+                    if(event==="status") update({changes:{status:data.message}})
+                    if(event==="token"){
+                        text+=data.text
+                        update({changes:{status:null},appendText:data.text})
+                    }
+                    if(event==="done") update({
+                        changes:{content:data.answer,images:data.images,status:null,streaming:false},
+                        artifacts:data.artifacts
+                    })
+                })
+            }catch(error){
+                update({changes:{content:`${text}${text?"\n\n":""}⚠️ ${error.message}`,status:null,streaming:false}})
+            }
+        }finally{
+            dispatch(setBusy(false))
         }
-
-        if(conversation.title=="New Chat"){
-            await updateConversation({id:conversation._id,title:value.trim()})
-            dispatch(setConvTitle({conversationId:conversation._id,title:value.slice(0,40)}))
-        }
-
-        const payload={
-            prompt:value.trim(),conversationId:conversation?._id,agent:selectedAgent.toLowerCase()
-        }
-
-        dispatch(addMessage({role:"user", content:value.trim()}))
-        setValue("")
-
-        const data=await sendMessage(payload)
-        dispatch(setArtifacts(data.artifacts || []))
-        dispatch(addMessage({role:"assistant", content:data.answer,images:data.images}))
-        console.log(data)
     }
 const agents=[
     {
@@ -53,16 +76,6 @@ const agents=[
         id:"coding",
         icon:Code2,
         label:"Coding"
-    },
-    {
-        id:"pdf",
-        icon:FileText,
-        label:"PDF"
-    },
-    {
-        id:"ppt",
-        icon:Presentation,
-        label:"PPT"
     },
     {
         id:"image",
@@ -115,18 +128,17 @@ const agents=[
         onChange={(e)=>setValue(e.target.value)}
         value={value}
         className='w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50'
+        onKeyDown={(e)=>{
+            if(e.key==="Enter" && !e.shiftKey){
+                e.preventDefault()
+                handleSendMessage()
+            }
+        }}
         rows={3}/>
         <div className='flex items-center justify-between'>
-            <div className='flex items-center gap-1'>
-            <button className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'>
-                <Paperclip size={16}/>
-            </button>
-            <button className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'>
-                <Mic size={16}/>
-            </button>
-            </div>
+            <span/>
             <button
-            disabled={!value.trim()} 
+            disabled={!value.trim() || busy}
             onClick={handleSendMessage}
             className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150 ${value.trim()? "bg-linear-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white" : "bg-white/[0.05] text-slate-600 cursor-not-allowed"}`}>
                 <Send size={15}/>

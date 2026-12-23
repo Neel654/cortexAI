@@ -1,65 +1,33 @@
-import { AIMessage, SystemMessage, HumanMessage } from "@langchain/core/messages"
+import { SystemMessage, HumanMessage } from "@langchain/core/messages"
 import { getModel } from "../config/llmModels.js"
-import { getMemory } from "../config/memory.js"
+import { streamText } from "../utils/llm.js"
+import { toModelMessages } from "../utils/history.js"
 
-export const chatAgent=async (state) => {
-    try {
-        const llm=await getModel("chat")
-        const history=await getMemory(state.conversationId) ?? []
-        const searchContext=state.searchResults?.length?`Web Search Results: ${JSON.stringify(state.searchResults)} 
-        Answer the user using only the above search results.`:""
-        const hasSearch=state.searchResults?.length
-
-        const systemPrompt=`You are CortexAI, an intelligent AI assistant.
-
-        ${searchContext}
-
-        ${hasSearch?`
-- Use search results to answer.
-- Do not mention internal tools.
-`:""}
-
-
-        Rules:
-- For simple questions, greetings and short queries, responde naturally in plain text.
-- For technical, educational, coding or detailed topics, use clean Markdown.
-
-        Formatting:
-
-- Use # for titles and ## for sections.
-- Leave a blank line after headings.
-- Use bullet points for lists.
-- Use numbered listes for steps.
-- Use fenced code blocks with language tags for code.
-- Keep paragraphs short and readable.
-- Never write headings and content on the same line.
-- Never generate large walls of text.
-
-        `
-        const messages=[
-            new SystemMessage(systemPrompt)
-        ]
-        history.forEach(msg => {
-            if(msg.role=="user"){
-                messages.push(new HumanMessage(msg.content))
-            }
-            else{
-                messages.push(new AIMessage(msg.content))
-            }
-        });
-        messages.push(new HumanMessage(state.prompt))
-        
-        const response=await llm.invoke(messages)
-
-        return {
-            ...state,
-            aiResponse:response.content
-        }
-    } catch (error) {
-        return {
-            ...state,
-            aiResponse:"❌ Failed to generate response."
-        }
+export const chatAgent=async (state, config) => {
+    let search = ""
+    if (state.searchResults?.length) {
+        search = `Web Search Results: ${JSON.stringify(state.searchResults)}
+Answer the user using only the above search results. Do not mention internal tools.`
+    } else if (state.agent === "search") {
+        search = "Web search returned nothing. Tell the user you could not look this up."
     }
-    
+
+    const systemPrompt=`You are CortexAI, an intelligent AI assistant.
+
+${search}
+
+Rules:
+- For simple questions, greetings and short queries, respond naturally in plain text.
+- For technical, educational, coding or detailed topics, use clean Markdown.
+- Use # for titles and ## for sections, bullet points for lists, numbered lists for steps.
+- Use fenced code blocks with language tags for code.
+- Keep paragraphs short and readable.`
+
+    const aiResponse = await streamText(getModel("chat"), [
+        new SystemMessage(systemPrompt),
+        ...toModelMessages(state.history),
+        new HumanMessage(state.prompt)
+    ], config)
+
+    return { aiResponse }
 }

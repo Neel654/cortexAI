@@ -34,7 +34,7 @@ export const login =async (req,res) => {
 
         res.cookie("session",sessionId,{
             httpOnly:true,
-            secure:false,
+            secure:process.env.COOKIE_SECURE==="true",
             sameSite: "strict",
             maxAge:7*24*60*60*1000
         })
@@ -42,7 +42,8 @@ export const login =async (req,res) => {
         return res.status(200).json(user)
     
     }catch (error){
-        return res.status(500).json({message:`login error ${error}`})
+        console.error("login failed", error.message)
+        return res.status(401).json({message:"login failed"})
     }
 }
 

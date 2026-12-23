@@ -1,11 +1,11 @@
 import proxy from "express-http-proxy"
+import { identityHeaders } from "../../shared/internalAuth.js"
 
 export const proxyWithHeader=(serviceUrl) =>{
     return proxy(serviceUrl,{
         proxyReqOptDecorator:(proxyReqOpts,srcReq) =>{
-            if(srcReq.user){
-            proxyReqOpts.headers["x-user-id"]=String(srcReq.user.userId)
-            }
+            // Overwrites anything the client sent under these names.
+            Object.assign(proxyReqOpts.headers, identityHeaders(srcReq.user.userId))
             return proxyReqOpts
         }
     })

@@ -1,21 +1,13 @@
-import express from "express"
-import dotenv from "dotenv"
+import "dotenv/config" // must stay first: later imports read process.env when they load
+import app from "./app.js"
 import connectDb from "./config/db.js"
-import router from "./routes/auth.route.js"
-import cookieParser from "cookie-parser"
 
-dotenv.config()
+const port = process.env.PORT || 3001
 
-const app = express()
-const port = process.env.PORT || 3000
-
-app.use(express.json())
-app.use(cookieParser())
-app.use("/",router)
-app.get("/",(req,res)=>{
-    res.json({message:"hello from auth"})
-})
-app.listen(port, () => {
-    console.log(`auth started at ${port}`)
-    connectDb()
-})
+try {
+    await connectDb()
+} catch (error) {
+    console.error("db error", error.message)
+    process.exit(1)
+}
+app.listen(port, () => console.log(`auth started at ${port}`))
